@@ -9,6 +9,7 @@ ALLOWED_HOSTS = config('ALLOWED_HOSTS', cast=Csv(), default='127.0.0.1,localhost
 
 # Application definition
 INSTALLED_APPS = [
+  'jazzmin',                                    # must be before django.contrib.admin
   'django.contrib.admin',
   'django.contrib.auth',
   'django.contrib.contenttypes',
@@ -20,11 +21,63 @@ INSTALLED_APPS = [
   'rest_framework_simplejwt.token_blacklist',
   'corsheaders',
   'django_filters',
+  'core',
   'users',
   'listings',
   'rentals',
   'reviews',
 ]
+
+JAZZMIN_SETTINGS = {
+  'site_title': 'Bhara Admin',
+  'site_header': 'Bhara',
+  'site_brand': 'Bhara',
+  'welcome_sign': 'Bhara Operations Console',
+  'copyright': 'Bhara',
+  'search_model': ['users.User', 'listings.Product', 'rentals.Rental'],
+  'topmenu_links': [
+    {'name': 'Site', 'url': '/', 'new_window': True},
+    {'name': 'API Health', 'url': '/api/health/', 'new_window': True},
+  ],
+  'show_sidebar': True,
+  'navigation_expanded': True,
+  'icons': {
+    'auth': 'fas fa-users-cog',
+    'users.user': 'fas fa-user',
+    'listings.product': 'fas fa-box-open',
+    'rentals.rental': 'fas fa-handshake',
+    'rentals.paymentrecord': 'fas fa-money-bill-wave',
+    'rentals.rentalphoto': 'fas fa-camera',
+    'reviews.review': 'fas fa-star',
+    'token_blacklist.blacklistedtoken': 'fas fa-ban',
+    'token_blacklist.outstandingtoken': 'fas fa-key',
+  },
+  'default_icon_parents': 'fas fa-folder',
+  'default_icon_children': 'fas fa-circle',
+  'related_modal_active': True,
+  'use_google_fonts_cdn': False,
+  'show_ui_builder': False,
+  'changeform_format': 'horizontal_tabs',
+  'order_with_respect_to': [
+    'users', 'listings', 'rentals', 'reviews',
+  ],
+}
+
+JAZZMIN_UI_TWEAKS = {
+  'theme': 'flatly',
+  'dark_mode_theme': 'darkly',
+  'navbar': 'navbar-dark',
+  'sidebar': 'sidebar-dark-primary',
+  'accent': 'accent-primary',
+  'button_classes': {
+    'primary': 'btn-primary',
+    'secondary': 'btn-secondary',
+    'info': 'btn-info',
+    'warning': 'btn-warning',
+    'danger': 'btn-danger',
+    'success': 'btn-success',
+  },
+}
 
 MIDDLEWARE = [
   'corsheaders.middleware.CorsMiddleware',  # Adds CORS headers to allow cross-origin requests from allowed domains

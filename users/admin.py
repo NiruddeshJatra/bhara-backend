@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.utils.html import format_html
+from django.utils.html import mark_safe
 from users.models import User
 
 
@@ -61,13 +61,12 @@ class UserAdmin(admin.ModelAdmin):
   )
   
   def is_approved_status(self, obj):
-    """Display is_approved status with color coding."""
     if obj.is_approved is True:
-      return format_html('<span style="color: green;">✓ Approved</span>')
+      return mark_safe('<span style="color: green;">✓ Approved</span>')
     elif obj.is_approved is False:
-      return format_html('<span style="color: red;">✗ Rejected</span>')
+      return mark_safe('<span style="color: red;">✗ Rejected</span>')
     else:
-      return format_html('<span style="color: orange;">⏳ Pending</span>')
+      return mark_safe('<span style="color: orange;">⏳ Pending</span>')
   is_approved_status.short_description = 'Approval Status'
   
   actions = ['approve_users', 'reject_users', 'make_partners']
