@@ -148,3 +148,14 @@ Sequential history of every significant change. Read top-to-bottom for full pict
 - **Owner SMS notification** (`celery_tasks/rentals.py`, `rentals/serializers.py`): new `send_rental_request_sms` Celery task (retry×3, 30s delay) sends Bangla-language SMS to product owner when rental created. Enqueued via `transaction.on_commit` in `RentalCreateSerializer.create` — fires ONLY after commit, ONLY on create (not on accept/reject). `rentals/tests/test_notifications.py` uses `captureOnCommitCallbacks(execute=True)` to verify enqueue-once-on-create and not-enqueued-on-transition.
 - **Tests**: +4 new (185 total) — `test_phone_privacy.py` (2), `test_notifications.py` (2).
 
+
+---
+
+## Fix — seed_demo phone normalization (seeded accounts unreachable via API)
+**2026-07-02 — normalize seeded phones so login/password-reset can find them**
+
+- **Root cause**: `seed_demo` stored phones raw (`+8801700000099`), but the API normalizes all phone input via `validate_bd_phone` → `01700000099`. Lookups (login, password reset) therefore never matched any seeded user — reset returned "No account found", login silently failed. `create_user`/`UserManager` do NOT normalize; only the serializer layer does.
+- **`core/management/commands/seed_demo.py`**: wrap both `get_or_create` phone args (ops user + demo users) in `validate_bd_phone(...)`; `SEED_PHONE_PREFIX` changed from `+88017000000` to normalized `017000000` (wipe filters on it); printed demo credentials now show the normalized stored form.
+- **Dev DB repair**: normalized the 15 already-seeded rows in place — `UPDATE users_user SET phone_number='0'||substr(phone_number,5) WHERE phone_number LIKE '+880%'` — preserving their products/rentals/reviews (FKs by id). No collisions.
+- **CLAUDE.md**: added Key Convention — phones must be stored normalized; any user-creating code outside the API must call `validate_bd_phone` itself.
+- **Not bugs (diagnosed same session, no change)**: login-401 refresh cascade + profile-edit 400 (name-lock after completed transaction, confirmed via exact 135-byte body) + rent-own-listing are all correct backend / frontend-only concerns. Listing creation intentionally sends no notification (owner = creator). No backend edits for these.

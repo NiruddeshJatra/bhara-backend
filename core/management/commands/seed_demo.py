@@ -3,8 +3,10 @@ python manage.py seed_demo         — create demo data (DEBUG only by default)
 python manage.py seed_demo --wipe  — delete every seeded object and exit
 python manage.py seed_demo --i-know-this-is-production  — override DEBUG guard
 
-SAFETY RULE: every seeded user's phone starts with +88017000000 so wipe can
-never accidentally touch real data.
+SAFETY RULE: every seeded user's phone is in the normalized 017000000XX range
+so wipe can never accidentally touch real data. Phones are stored normalized
+(01XXXXXXXXX) — same form the API produces — so seeded accounts are reachable
+via login / password reset.
 """
 
 import io
@@ -18,9 +20,13 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from users.validators import validate_bd_phone
+
 User = get_user_model()
 
-SEED_PHONE_PREFIX = '+88017000000'
+# Normalized (01XXXXXXXXX) prefix — matches how validate_bd_phone stores every
+# seeded phone. Wipe filters on this, so it must be the normalized form.
+SEED_PHONE_PREFIX = '017000000'
 
 
 # ---------------------------------------------------------------------------
@@ -269,7 +275,7 @@ class Command(BaseCommand):
 
         # ---- ops/staff user ----
         ops_user, _ = User.objects.get_or_create(
-            phone_number=OPS_PHONE,
+            phone_number=validate_bd_phone(OPS_PHONE),
             defaults={
                 'full_name': OPS_NAME,
                 'trust_level': 'partner',
@@ -285,7 +291,7 @@ class Command(BaseCommand):
         users = []
         for u in DEMO_USERS:
             user, _ = User.objects.get_or_create(
-                phone_number=u['phone'],
+                phone_number=validate_bd_phone(u['phone']),
                 defaults={
                     'full_name': u['full_name'],
                     'trust_level': u['trust_level'],
@@ -586,5 +592,5 @@ class Command(BaseCommand):
         self.stdout.write('└─────────────────────────────────────┘')
         self.stdout.write('\nDemo login credentials (password: demo1234):')
         for u in DEMO_USERS:
-            self.stdout.write(f'  {u["phone"]}  {u["full_name"]}')
-        self.stdout.write(f'  {OPS_PHONE}  {OPS_NAME} (staff)')
+            self.stdout.write(f'  {validate_bd_phone(u["phone"])}  {u["full_name"]}')
+        self.stdout.write(f'  {validate_bd_phone(OPS_PHONE)}  {OPS_NAME} (staff)')

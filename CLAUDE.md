@@ -149,6 +149,7 @@ pyrightconfig.json       ← points Pyright to venv (venvPath + venv keys)
 - **Owner SMS on rental create**: `transaction.on_commit(lambda: send_rental_request_sms.delay(phone, title[:30]))` in `RentalCreateSerializer.create` — fires ONLY on create (not accept/reject). Task in `celery_tasks/rentals.py`.
 - **STORAGES dict**: production uses `STORAGES = {'default': S3Boto3Storage, 'staticfiles': whitenoise.CompressedManifestStaticFilesStorage}` — not deprecated `DEFAULT_FILE_STORAGE`. R2-compatible: `AWS_S3_ENDPOINT_URL`, `AWS_S3_REGION_NAME='auto'`, `AWS_S3_SIGNATURE_VERSION='s3v4'`, `AWS_S3_CUSTOM_DOMAIN`.
 - **Health view is plain Django**: `core/views.py:health` uses `django.http.JsonResponse` + `connection.ensure_connection()` + cache roundtrip. Do NOT wrap in DRF — it must be throttle-free and auth-free.
+- **Phone numbers must be stored normalized (`01XXXXXXXXX`)**: only the serializer layer runs `validate_bd_phone` — `create_user` and the manager do NOT normalize. Any code creating users outside the API (e.g. `seed_demo`) must call `validate_bd_phone(phone)` itself, or the account is unreachable via login/reset (API normalizes the lookup to `01…`, stored `+880…` never matches). `seed_demo`'s `SEED_PHONE_PREFIX` is the normalized `017000000`.
 
 ## Settings Structure
 
