@@ -121,7 +121,3 @@ In DEBUG mode, OTP is always hardcoded to `111111`. No actual SMS is sent.
 - `unverified`: Can browse listings only
 - `verified`: Can rent and list items (with completed profile)
 - `partner`: Same as verified + special badge
-
-## License
-
-[Add your license information here]
