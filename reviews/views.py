@@ -1,6 +1,7 @@
 from django.db.models import Q
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from core.pagination import StandardResultsSetPagination, paginated_success_response
@@ -8,7 +9,19 @@ from core.responses import error_response, success_response
 from rentals.models import Rental
 from rentals.serializers import RentalListSerializer
 from reviews.models import Review
-from reviews.serializers import ReviewCreateSerializer, ReviewSerializer
+from reviews.serializers import (
+    ReviewCreateSerializer,
+    ReviewSerializer,
+    check_review_window,
+)
+
+
+def _window_open(rental):
+    try:
+        check_review_window(rental)
+    except ValidationError:
+        return False
+    return True
 
 
 class ReviewViewSet(viewsets.GenericViewSet):
@@ -53,7 +66,7 @@ class ReviewViewSet(viewsets.GenericViewSet):
 
     @action(detail=False, methods=['get'])
     def pending(self, request):
-        """Completed rentals where I'm a participant and haven't reviewed yet."""
+        """Completed rentals where I'm a participant that I can still review."""
         user = request.user
         reviewed_rental_ids = Review.objects.filter(
             reviewer=user
@@ -66,4 +79,8 @@ class ReviewViewSet(viewsets.GenericViewSet):
             .exclude(pk__in=reviewed_rental_ids)
             .select_related('product', 'owner', 'renter')
         )
-        return paginated_success_response(self, rentals, RentalListSerializer)
+        # The completion time is only in the status_history JSON, so check it here
+        open_ids = [rental.pk for rental in rentals if _window_open(rental)]
+        return paginated_success_response(
+            self, rentals.filter(pk__in=open_ids), RentalListSerializer
+        )

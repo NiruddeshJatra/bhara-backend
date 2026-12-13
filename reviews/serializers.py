@@ -8,6 +8,27 @@ from rentals.models import Rental
 from reviews.models import Review
 
 
+def check_review_window(rental):
+    """Raise ValidationError unless the rental was completed in the last 30 days."""
+    # Find completion timestamp from status_history
+    completion_entry = next(
+        (e for e in reversed(rental.status_history) if e['status'] == 'completed'),
+        None,
+    )
+    if not completion_entry:
+        raise serializers.ValidationError('Rental has no completion record.')
+    try:
+        completed_at = datetime.fromisoformat(completion_entry['timestamp'])
+    except (ValueError, KeyError, TypeError):
+        raise serializers.ValidationError('Rental has a malformed completion record.')
+    if completed_at.tzinfo is None:
+        completed_at = completed_at.replace(tzinfo=dt_tz.utc)
+    if timezone.now() - completed_at > timedelta(days=30):
+        raise serializers.ValidationError(
+            'Review window (30 days after completion) has passed.'
+        )
+
+
 class ReviewSerializer(serializers.ModelSerializer):
     reviewer_name = serializers.CharField(source='reviewer.full_name', read_only=True)
     reviewee_name = serializers.CharField(source='reviewee.full_name', read_only=True)
@@ -41,23 +62,7 @@ class ReviewCreateSerializer(serializers.Serializer):
                 'You are not a participant in this rental.'
             )
 
-        # Find completion timestamp from status_history
-        completion_entry = next(
-            (e for e in reversed(rental.status_history) if e['status'] == 'completed'),
-            None,
-        )
-        if not completion_entry:
-            raise serializers.ValidationError('Rental has no completion record.')
-        try:
-            completed_at = datetime.fromisoformat(completion_entry['timestamp'])
-        except (ValueError, KeyError, TypeError):
-            raise serializers.ValidationError('Rental has a malformed completion record.')
-        if completed_at.tzinfo is None:
-            completed_at = completed_at.replace(tzinfo=dt_tz.utc)
-        if timezone.now() - completed_at > timedelta(days=30):
-            raise serializers.ValidationError(
-                'Review window (30 days after completion) has passed.'
-            )
+        check_review_window(rental)
 
         if Review.objects.filter(rental=rental, reviewer=reviewer).exists():
             raise serializers.ValidationError('You have already reviewed this rental.')

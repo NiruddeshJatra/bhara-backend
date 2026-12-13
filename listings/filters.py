@@ -9,6 +9,7 @@ class ProductFilter(filters.FilterSet):
   """Ported from legacy advertisements.filters with corrected availability logic."""
 
   search = filters.CharFilter(method='filter_search', label='Search by title, category, or type')
+  category = filters.CharFilter(field_name='category', lookup_expr='iexact')
   location = filters.CharFilter(field_name='location', lookup_expr='icontains')
   # distinct=True: the pricing_tiers join yields one row per matching tier —
   # without it a product with several qualifying tiers appears multiple times
@@ -23,6 +24,7 @@ class ProductFilter(filters.FilterSet):
     model = Product
     fields = [
       'search',
+      'category',
       'location',
       'min_price',
       'max_price',

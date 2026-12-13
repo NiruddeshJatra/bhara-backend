@@ -293,6 +293,12 @@ class TestReviewPending(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(len(r.json()['data']['results']), 0)
 
+    def test_pending_excludes_rentals_past_the_review_window(self):
+        old = make_completed_rental(renter=self.renter, completed_days_ago=31)
+        r = self.client.get('/api/reviews/pending/', **auth_headers(self.renter))
+        ids = [item['id'] for item in r.json()['data']['results']]
+        self.assertNotIn(str(old.pk), ids)
+
     def test_pending_excludes_non_completed_rentals(self):
         accepted = RentalFactory(renter=self.renter, status='accepted')
         r = self.client.get('/api/reviews/pending/', **auth_headers(self.renter))

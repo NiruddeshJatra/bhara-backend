@@ -2,7 +2,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from django.db.models import F
+from django.db.models import Count, F
 from django_filters.rest_framework import DjangoFilterBackend
 
 from core.pagination import StandardResultsSetPagination, paginated_success_response
@@ -20,7 +20,7 @@ class ProductViewSet(viewsets.ModelViewSet):
   filterset_class = ProductFilter
 
   def get_permissions(self):
-    if self.action in ('list', 'retrieve'):
+    if self.action in ('list', 'retrieve', 'category_counts'):
       return [AllowAny()]
     return [IsAuthenticated()]
 
@@ -95,3 +95,14 @@ class ProductViewSet(viewsets.ModelViewSet):
   def my_products(self, request):
     queryset = self.filter_queryset(self.get_queryset())
     return self._paginated_response(queryset)
+
+  @action(detail=False, methods=['get'])
+  def category_counts(self, request):
+    """{category: number of active listings}, for the homepage category cards."""
+    rows = (
+      Product.objects.filter(status='active')
+      .order_by()
+      .values_list('category')
+      .annotate(total=Count('id'))
+    )
+    return success_response(dict(rows))

@@ -237,3 +237,22 @@ class AvailabilityFilterTest(TestCase):
   def test_no_filter_returns_all_active(self):
     response = self.client.get('/api/listings/')
     self.assertEqual(len(self._ids(response)), 4)
+
+
+class CategoryTest(TestCase):
+  def setUp(self):
+    self.camera = ProductFactory()
+    self.tent = ProductFactory(category='camping_hiking', product_type='tent')
+    ProductFactory(category='camping_hiking', product_type='tent', status='draft')
+
+  def test_filter_by_category(self):
+    response = self.client.get('/api/listings/', {'category': 'camping_hiking'})
+    ids = [p['id'] for p in response.json()['data']['results']]
+    self.assertEqual(ids, [str(self.tent.id)])
+
+  def test_category_counts_are_public_and_skip_inactive(self):
+    response = self.client.get('/api/listings/category_counts/')
+    self.assertEqual(response.status_code, 200)
+    self.assertEqual(
+      response.json()['data'], {'photography_videography': 1, 'camping_hiking': 1}
+    )

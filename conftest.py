@@ -1,14 +1,11 @@
 import pytest
-from django.conf import settings
 
 
-def pytest_configure():
-    settings.DJANGO_SETTINGS_MODULE = 'core.settings.development'
-
-@pytest.fixture(scope='session')
-def django_db_setup():
-  """Set up test database."""
-  pass
+@pytest.fixture(autouse=True)
+def _test_settings(settings, tmp_path):
+  """Keep uploads out of the real media folder, and skip slow password hashing."""
+  settings.MEDIA_ROOT = tmp_path
+  settings.PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
 
 
 @pytest.fixture

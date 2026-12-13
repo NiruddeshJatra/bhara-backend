@@ -62,7 +62,7 @@ class RentalListSerializer(serializers.ModelSerializer):
             'id', 'product', 'product_title', 'renter', 'renter_info',
             'owner', 'owner_info', 'start_date', 'end_date', 'duration',
             'duration_unit', 'base_cost', 'security_deposit', 'purpose',
-            'status', 'created_at',
+            'status', 'created_at', 'updated_at',
         ]
         read_only_fields = fields
 
