@@ -36,7 +36,7 @@ users/
 ├── views.py             ← all auth views; imports success_response/error_response from core.responses
 ├── urls/auth.py         ← /api/auth/ routes
 ├── urls/users.py        ← /api/users/ routes
-└── tests/               ← 70 auth tests (OTP brute-force, SMS caps, lockout TTL, token rotation, ephemeral token reuse)
+└── tests/               ← 72 auth tests (OTP brute-force, SMS caps, lockout TTL, token rotation, ephemeral token reuse)
 listings/
 ├── models.py            ← Product, ProductImage, PricingTier, UnavailablePeriod
 ├── constants.py         ← CATEGORY_CHOICES, STATUS_CHOICES = [draft, active, suspended]
@@ -46,7 +46,7 @@ listings/
 ├── admin.py             ← ProductAdmin; suspend/re-activate actions; image + pricing tier inlines
 ├── views.py             ← ProductViewSet; no caching; F() for views_count
 ├── urls.py              ← DefaultRouter at api/listings/
-└── tests/               ← 25 listings tests (visibility, create validation, availability filter, perf regressions)
+└── tests/               ← 32 listings tests (visibility, create validation, availability + category/search filters, category_counts, perf regressions)
 rentals/
 ├── state_machine.py     ← ALLOWED_TRANSITIONS dict + TransitionError + get_actor_role + role_matches (§4.2)
 ├── models.py            ← Rental (transition() method), RentalPhoto (uploaded_by), PaymentRecord (append-only)
@@ -55,20 +55,26 @@ rentals/
 ├── urls.py              ← DefaultRouter at api/rentals/
 ├── admin.py             ← RentalAdmin; transition actions; PaymentRecord add-only inline (recorded_by auto-set)
 ├── migrations/
-└── tests/               ← 64 tests (transition matrix, double-booking, §5.3, snapshot, photos, query counts, stale-instance, phone privacy, owner SMS)
+└── tests/               ← 62 tests (transition matrix, double-booking, §5.3, snapshot, photos, query counts, stale-instance, phone privacy, owner SMS)
 reviews/
 ├── models.py            ← Review (UUID pk, UniqueConstraint rental+reviewer); _recompute_ratings() on save
 ├── serializers.py       ← ReviewCreateSerializer (server-derives direction/reviewee); ReviewSerializer
-├── views.py             ← ReviewViewSet — create/list/pending; list is AllowAny; pending requires auth
+├── views.py             ← ReviewViewSet — create/list/pending; list is AllowAny; pending requires auth and lists only rentals still inside the 30-day review window (same `check_review_window()` the create serializer uses)
 ├── urls.py              ← DefaultRouter at api/reviews/
 ├── admin.py             ← ReviewAdmin; list+delete only; has_change_permission=False
 ├── migrations/
-└── tests/               ← 21 tests (creation rules, aggregation math, list filtering, pending)
+└── tests/               ← 22 tests (creation rules, aggregation math, list filtering, pending + window)
 celery_tasks/
 ├── users.py             ← send_otp_task (async SMS delivery)
 └── rentals.py           ← send_rental_request_sms (owner notified on new rental request; retry×3)
 core/
-└── views.py             ← health() plain Django view — DB + cache probe; no DRF/auth/throttle
+├── views.py             ← health() plain Django view — DB + cache probe; no DRF/auth/throttle
+├── management/commands/
+│   ├── seed_demo.py         ← demo data (~40 users, ~150 listings, 250+ rentals in every status, reviews); DEBUG only; rerun replaces demo data; --wipe removes it
+│   └── fetch_demo_photos.py ← downloads the freely licensed photos in core/demo_data/photos.json into media/demo/
+├── demo_data/           ← listings.py, people.py, reviews.py, photos.json (copy + photo manifest for seed_demo)
+└── tests/test_seed_demo.py
+docs/DEMO_PHOTO_CREDITS.md ← author + licence for every demo photo (needs a visible link if the site goes public)
 docs/
 ├── bhara_rebuild_spec.md     ← full rebuild spec (§1–§9)
 ├── bhara_auth_instructions.md ← auth module spec (still authoritative for auth)
@@ -80,20 +86,21 @@ pyrightconfig.json       ← points Pyright to venv (venvPath + venv keys)
 
 | Method | URL | Auth | Description |
 |--------|-----|------|-------------|
-| POST | `/api/auth/signup/request-otp/` | None | Send OTP to phone |
-| POST | `/api/auth/signup/verify-otp/` | None | Verify OTP → ephemeral token |
+| POST | `/api/auth/otp/request/` | None | Send OTP to phone (signup or password reset, by purpose) |
+| POST | `/api/auth/otp/verify/` | None | Verify OTP → ephemeral token |
 | POST | `/api/auth/signup/complete/` | Ephemeral JWT | Create account |
 | POST | `/api/auth/login/` | None | Login → access + refresh cookie |
 | POST | `/api/auth/logout/` | Auth | Blacklist + clear cookie |
-| POST | `/api/auth/password/reset/request-otp/` | None | Password reset OTP |
-| POST | `/api/auth/password/reset/verify-otp/` | None | Verify → ephemeral token |
-| POST | `/api/auth/password/reset/complete/` | Ephemeral JWT | Set new password |
+| POST | `/api/auth/password-reset/complete/` | Ephemeral JWT | Set new password |
+| GET/PATCH | `/api/users/profile/` | Auth | Profile; PATCH full_name is refused once the user has completed a rental |
+| POST | `/api/users/profile/step1/`, `/step2/` | Auth | Profile details / verification documents |
 | POST | `/api/auth/token/refresh/` | Refresh cookie | Rotate refresh token |
 | GET/POST | `/api/listings/` | None/Auth | List active products / create listing |
 | GET | `/api/listings/{id}/` | None | Retrieve active product |
 | PUT/PATCH | `/api/listings/{id}/` | Owner | Update listing |
 | DELETE | `/api/listings/{id}/` | Owner | Delete listing |
 | GET | `/api/listings/my_products/` | Auth | Owner's listings (all statuses) |
+| GET | `/api/listings/category_counts/` | None | Active listing count per category |
 | POST | `/api/rentals/` | Auth (renter) | Create rental request |
 | GET | `/api/rentals/my-rentals/` | Auth | Rentals where I'm renter |
 | GET | `/api/rentals/my-listings-rentals/` | Auth | Rentals where I'm owner |
@@ -133,8 +140,9 @@ pyrightconfig.json       ← points Pyright to venv (venvPath + venv keys)
 - **Prod Redis must use `maxmemory-policy noeviction`** — eviction silently wipes lockout counters and used-JTI keys (disables brute-force protection, enables ephemeral-token replay).
 - **Filter `distinct=True`**: `min_price`/`max_price`/`duration_unit` on ProductFilter join `pricing_tiers` — `distinct=True` required or products with several matching tiers duplicate.
 - **`get_blocked_dates(product, start, end)`**: always pass the window when checking a specific date range — without it the product's entire rental history is fetched and expanded.
-- **Rental list vs detail prefetch**: `payment_records` prefetched only for `retrieve` — `RentalListSerializer` never reads them.
-- **Tests hit the real dev `db.sqlite3`** — `conftest.py` no-ops `django_db_setup`. NEVER run two pytest invocations concurrently (cross-run corruption, observed). Suite takes ~9 min.
+- **Rental list vs detail prefetch**: `payment_records` prefetched only for `retrieve` — `RentalListSerializer` never reads them. It does include `updated_at` (rental cards show "updated X ago").
+- **Tests use a separate test database** — `conftest.py` only points `MEDIA_ROOT` at a temp folder and uses a fast password hasher. Still run one pytest invocation at a time. Suite takes ~3–4 min.
+- **Demo data**: `python manage.py fetch_demo_photos` then `python manage.py seed_demo` (DEBUG only). Demo logins are `01700000001`–`01700000040` (+ `…98` staff, `…99` partner), password `demo1234`. Seeder touches only those exact phones (`seeded_phones()`), never other accounts in the `017000000XX` range, and never rentals a real account is part of.
 - **Rental status transitions**: always call `rental.transition(new_status, actor, note='')` — never assign `rental.status` directly. `ALLOWED_TRANSITIONS` in `rentals/state_machine.py` is the single source of truth.
 - **Pricing snapshot**: `unit_price`, `base_cost`, `service_fee`, `owner_payout`, `security_deposit` are frozen at create time from `PricingTier.price * duration`. Changing the tier afterward has no effect.
 - **PaymentRecord is append-only**: no edit/delete in admin. Corrections go in as offsetting records. `recorded_by` auto-set to `request.user` in `RentalAdmin.save_formset`.
@@ -162,11 +170,12 @@ pyrightconfig.json       ← points Pyright to venv (venvPath + venv keys)
 ## Running Tests
 
 ```bash
-pytest                        # all 185 tests (~9 min — tests hit real dev SQLite; never run two suites at once)
-pytest users/                 # 70 auth tests
-pytest listings/              # 27 listings tests
-pytest rentals/               # 64 rentals tests (matrix, double-booking, §5.3, snapshot, photos, query counts, state re-check, phone privacy, owner SMS)
-pytest reviews/               # 21 reviews tests (creation rules, aggregation, list, pending)
+pytest                        # all 205 tests (~3–4 min; never run two suites at once)
+pytest users/                 # 72 auth tests
+pytest listings/              # 32 listings tests
+pytest rentals/               # 62 rentals tests (matrix, double-booking, §5.3, snapshot, photos, query counts, state re-check, phone privacy, owner SMS)
+pytest reviews/               # 22 reviews tests (creation rules, aggregation, list, pending + window)
+pytest core/                  # 17 seed_demo tests
 pytest -x -v                  # stop on first failure, verbose
 ```
 
