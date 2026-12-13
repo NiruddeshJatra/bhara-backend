@@ -1,0 +1,16 @@
+# Demo hosting on PythonAnywhere's free plan (core/settings/pythonanywhere.py).
+# Leaves out Redis, S3 and Postgres packages, which that setup never imports,
+# to stay inside the 512 MB free disk quota.
+Django==6.0.4
+djangorestframework==3.17.1
+djangorestframework-simplejwt==5.5.1
+django-cors-headers==4.9.0
+django-filter==25.2
+celery==5.6.3
+Pillow==12.2.0
+PyJWT==2.12.1
+python-dateutil==2.9.0.post0
+requests==2.33.1
+python-decouple==3.8
+whitenoise==6.12.0
+django-jazzmin==3.0.5

@@ -9,8 +9,8 @@ OTP_MAX_ATTEMPTS = 5
 
 
 def _generate_otp():
-  """Returns 6-digit OTP string. Hardcoded in DEBUG mode."""
-  if settings.DEBUG:
+  """Returns 6-digit OTP string. Fixed in DEBUG mode and on the demo host."""
+  if settings.DEBUG or getattr(settings, 'DEMO_FIXED_OTP', False):
     return settings.OTP_DEBUG_VALUE
   return ''.join(random.choices(string.digits, k=6))
 

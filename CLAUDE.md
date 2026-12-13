@@ -24,6 +24,7 @@ core/
 │   ├── base.py          ← shared settings; SERVICE_FEE_RATE = Decimal('0.20')
 │   ├── development.py   ← DEBUG=True, LocMemCache, SQLite
 │   └── production.py    ← ALLOWED_HOSTS must be set explicitly; CORS_ALLOWED_ORIGINS; CONN_MAX_AGE=60
+│   └── pythonanywhere.py ← free demo host: SQLite + local media copied from a dev machine, LocMemCache, eager Celery, no SMS, DEMO_FIXED_OTP; reached through Vercel rewrites on bhara.xyz (/api, /media) so the Strict refresh cookie stays first-party. Deps in requirements-pythonanywhere.txt
 ├── responses.py         ← SINGLE SOURCE for {success, message, data} envelope
 ├── pagination.py        ← StandardResultsSetPagination + paginated_success_response (shared by all apps)
 ├── urls.py              ← root URL conf; api/auth/, api/users/, api/listings/, api/rentals/
@@ -164,7 +165,7 @@ pyrightconfig.json       ← points Pyright to venv (venvPath + venv keys)
 - `DJANGO_SETTINGS_MODULE=core.settings.development` (dev) / `core.settings.production` (prod)
 - `SERVICE_FEE_RATE = Decimal('0.20')` in `base.py`
 - `LOGIN_MAX_ATTEMPTS = 5`, `LOGIN_LOCKOUT_SECONDS = 900` in `base.py`
-- `OTP_TTL_SECONDS = 300`, `OTP_DEBUG_VALUE = '111111'` (DEBUG only) in `base.py`
+- `OTP_TTL_SECONDS = 300`, `OTP_DEBUG_VALUE = '111111'` in `base.py` — used when DEBUG or `DEMO_FIXED_OTP` (demo host only); production codes are random
 - Production R2/S3: `AWS_S3_ENDPOINT_URL`, `AWS_S3_REGION_NAME` (default `auto`), `AWS_S3_CUSTOM_DOMAIN` in `.env`. When `AWS_S3_CUSTOM_DOMAIN` set, `MEDIA_URL=https://<domain>/`.
 
 ## Running Tests
